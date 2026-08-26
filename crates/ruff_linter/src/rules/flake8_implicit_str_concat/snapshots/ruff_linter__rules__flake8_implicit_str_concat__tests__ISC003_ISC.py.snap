@@ -369,3 +369,152 @@ help: Remove redundant '+' operator to implicitly concatenate
 230 +      " broken"
 231 |     + " line"
     |
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:240:5
+    |
+238 |   # behavior. See https://github.com/astral-sh/ruff/issues/27979
+239 |   (
+240 | /     "docstring"
+241 | |     + "?"
+    | |_________^
+242 |   )
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+240 |     "docstring"
+    -     + "?"
+241 +      "?"
+242 | )
+    |
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:246:9
+    |
+244 |   def function_docstring():
+245 |       (
+246 | /         "docstring"
+247 | |         + "?"
+    | |_____________^
+248 |       )
+249 |       return __doc__
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+246 |         "docstring"
+    -         + "?"
+247 +          "?"
+248 |     )
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:254:9
+    |
+252 |   class ClassDocstring:
+253 |       (
+254 | /         "docstring"
+255 | |         + "?"
+    | |_____________^
+256 |       )
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+254 |         "docstring"
+    -         + "?"
+255 +          "?"
+256 |     )
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:260:13
+    |
+258 |       def method_docstring(self):
+259 |           (
+260 | /             "docstring"
+261 | |             + "?"
+    | |_________________^
+262 |           )
+263 |           return self.__doc__
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+260 |             "docstring"
+    -             + "?"
+261 +              "?"
+262 |         )
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:269:5
+    |
+267 |   x = 1
+268 |   (
+269 | /     "not"
+270 | |     + " a docstring"
+    | |____________________^
+271 |   )
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+269 |     "not"
+    -     + " a docstring"
+270 +      " a docstring"
+271 | )
+    |
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:275:5
+    |
+273 |   # Not a docstring: f-string concatenation.
+274 |   (
+275 | /     f"not"
+276 | |     + " a docstring"
+    | |____________________^
+277 |   )
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+275 |     f"not"
+    -     + " a docstring"
+276 +      " a docstring"
+277 | )
+    |
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:281:5
+    |
+279 |   # Not a docstring: byte string concatenation.
+280 |   (
+281 | /     b"not"
+282 | |     + b" a docstring"
+    | |_____________________^
+283 |   )
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+281 |     b"not"
+    -     + b" a docstring"
+282 +      b" a docstring"
+283 | )
+    |
+
+ISC003 [*] Explicitly concatenated string should be implicitly concatenated
+   --> ISC.py:287:5
+    |
+285 |   # Not a docstring: nested inside an expression.
+286 |   print(
+287 | /     "not"
+288 | |     + " a docstring"
+    | |____________________^
+289 |   )
+    |
+help: Remove redundant '+' operator to implicitly concatenate
+    |
+287 |     "not"
+    -     + " a docstring"
+288 +      " a docstring"
+289 | )
+    |
