@@ -1,6 +1,6 @@
 use ruff_macros::{ViolationMetadata, derive_message_formats};
 use ruff_python_ast::token::{TokenKind, parenthesized_range};
-use ruff_python_ast::{self as ast, Expr, Operator};
+use ruff_python_ast::{self as ast, Expr, Operator, Stmt};
 use ruff_python_trivia::is_python_whitespace;
 use ruff_source_file::LineRanges;
 use ruff_text_size::{Ranged, TextLen, TextRange, TextSize};
@@ -113,6 +113,46 @@ pub(crate) fn explicit(checker: &Checker, expr: &Expr) {
     }
 }
 
+/// Returns `true` if removing the `+` operator would turn the enclosing
+/// expression statement into a docstring, which would change the program's
+/// behavior (e.g., by setting `__doc__`). See #27979.
+fn fix_creates_docstring(checker: &Checker, expr: &ast::ExprBinOp) -> bool {
+    // Only concatenations of plain string literals can produce a docstring
+    // after the fix; f-strings, byte strings, and template strings are not
+    // recognized as docstrings by Python.
+    if !matches!(
+        (expr.left.as_ref(), expr.right.as_ref()),
+        (Expr::StringLiteral(_), Expr::StringLiteral(_))
+    ) {
+        return false;
+    }
+
+    let semantic = checker.semantic();
+    let Some(stmt_id) = semantic.current_statement_id() else {
+        return false;
+    };
+    let stmt = semantic.statement(stmt_id);
+    let Some(ast::StmtExpr { value, .. }) = stmt.as_expr_stmt() else {
+        return false;
+    };
+    // The concatenation must be the entire expression statement.
+    if value.range() != expr.range() {
+        return false;
+    }
+
+    // A docstring must be the first statement in the body of a module,
+    // function, or class.
+    let body = match semantic.current_statement_parent_id() {
+        Some(parent_id) => match semantic.statement(parent_id) {
+            Stmt::FunctionDef(function) => &function.body,
+            Stmt::ClassDef(class) => &class.body,
+            _ => return false,
+        },
+        None => checker.module.python_ast,
+    };
+    body.first() == Some(stmt)
+}
+
 fn generate_fix(checker: &Checker, expr_bin_op: &ast::ExprBinOp) -> Option<Fix> {
     let ast::ExprBinOp { left, right, .. } = expr_bin_op;
 
@@ -141,8 +181,17 @@ fn generate_fix(checker: &Checker, expr_bin_op: &ast::ExprBinOp) -> Option<Fix> 
         before_plus.trim_end_matches(is_python_whitespace)
     };
 
-    Some(Fix::safe_edit(Edit::range_replacement(
-        format!("{before_plus}{after_plus}"),
-        between_operands_range,
-    )))
+    if fix_creates_docstring(checker, expr_bin_op) {
+        // The fix would turn the enclosing expression statement into a
+        // docstring, which changes the program's behavior. See #27979.
+        Some(Fix::unsafe_edit(Edit::range_replacement(
+            format!("{before_plus}{after_plus}"),
+            between_operands_range,
+        )))
+    } else {
+        Some(Fix::safe_edit(Edit::range_replacement(
+            format!("{before_plus}{after_plus}"),
+            between_operands_range,
+        )))
+    }
 }

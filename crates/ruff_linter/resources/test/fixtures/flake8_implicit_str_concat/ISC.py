@@ -231,3 +231,59 @@ x = (
     + " line"
     + " string."
 )
+
+
+# The ISC003 fix should not be applied automatically when it would turn
+# the concatenation into a docstring, as that changes the program's
+# behavior. See https://github.com/astral-sh/ruff/issues/27979
+(
+    "docstring"
+    + "?"
+)
+
+def function_docstring():
+    (
+        "docstring"
+        + "?"
+    )
+    return __doc__
+
+
+class ClassDocstring:
+    (
+        "docstring"
+        + "?"
+    )
+
+    def method_docstring(self):
+        (
+            "docstring"
+            + "?"
+        )
+        return self.__doc__
+
+
+# Not a docstring position: not the first statement in the module body.
+x = 1
+(
+    "not"
+    + " a docstring"
+)
+
+# Not a docstring: f-string concatenation.
+(
+    f"not"
+    + " a docstring"
+)
+
+# Not a docstring: byte string concatenation.
+(
+    b"not"
+    + b" a docstring"
+)
+
+# Not a docstring: nested inside an expression.
+print(
+    "not"
+    + " a docstring"
+)
