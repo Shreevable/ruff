@@ -1,9 +1,15 @@
+use rustc_hash::FxHashMap;
+
 use ruff_macros::{ViolationMetadata, derive_message_formats};
 use ruff_python_ast::{PythonVersion, Stmt, StmtImport, StmtImportFrom};
+use ruff_python_semantic::{BindingId, BindingKind, NodeId, Scope, SemanticModel};
 use ruff_text_size::{Ranged, TextRange, TextSize};
 
 use crate::checkers::ast::Checker;
-use crate::rules::flake8_tidy_imports::rules::BannedModuleImportPolicies;
+use crate::rules::flake8_tidy_imports::rules::{
+    BannedModuleImportPolicies, is_immediate_resolution_reference,
+};
+use crate::rules::flake8_tidy_imports::settings::ImportSelector;
 use crate::{Edit, Fix, FixAvailability, Violation};
 
 /// ## What it does
@@ -77,27 +83,123 @@ impl Violation for LazyImportMismatch {
     }
 }
 
-/// TID254
+/// TID254 (`ban-lazy` policy)
+///
+/// The `require-lazy` policy is *not* handled here: it's deferred until the whole module has been
+/// visited. See [`lazy_import_mismatch_deferred`] for why.
 pub(crate) fn lazy_import_mismatch(checker: &Checker, stmt: &Stmt) {
-    let Some(policy) = lazy_import_policy(checker, stmt) else {
+    let Some(LazyImportPolicy::BanLazy) = lazy_import_policy(checker, stmt) else {
         return;
     };
 
-    let selector = match policy {
-        LazyImportPolicy::RequireLazy => &checker.settings().flake8_tidy_imports.require_lazy,
-        LazyImportPolicy::BanLazy => &checker.settings().flake8_tidy_imports.ban_lazy,
-    };
+    let selector = &checker.settings().flake8_tidy_imports.ban_lazy;
+    report_matching_imports(checker, stmt, LazyImportPolicy::BanLazy, selector);
+}
 
-    if selector.includes_all() {
-        report_all_matching_imports(checker, stmt, policy, selector);
+/// TID254 (`require-lazy` policy)
+///
+/// Unlike `ban-lazy`, `require-lazy` diagnostics are deferred until the whole module has been
+/// visited and all references are known, rather than being reported as soon as the import
+/// statement itself is visited. `lazy import` is only legal at module scope (see
+/// [`Checker::lazy_import_context`]), so this only ever needs to consider the module scope's
+/// bindings.
+///
+/// Reporting `require-lazy` eagerly, without knowing how the imported name is used later in the
+/// module, can conflict with `lazy-import-immediately-resolved` (TID255): if a name is both
+/// required to be lazy by `require-lazy` and used immediately at module scope, TID254 would ask to
+/// add `lazy`, TID255 would immediately ask to remove it again, and the two fixes would oscillate
+/// forever instead of converging (see [astral-sh/ruff#25418]). Waiting until every reference is
+/// known lets us simply skip the `require-lazy` diagnostic in that case, since making the import
+/// lazy isn't achievable there anyway.
+///
+/// [astral-sh/ruff#25418]: https://github.com/astral-sh/ruff/issues/25418
+pub(crate) fn lazy_import_mismatch_deferred(checker: &Checker, scope: &Scope) {
+    if checker.target_version() < PythonVersion::PY315 {
         return;
     }
 
-    for (import_policy, node) in &BannedModuleImportPolicies::new(stmt, checker) {
-        if let Some(m) = selector.find(&import_policy) {
-            report_lazy_import_policy(checker, stmt, node.range(), m.name(), policy);
+    let semantic = checker.semantic();
+
+    let mut bindings_by_statement: FxHashMap<NodeId, Vec<BindingId>> = FxHashMap::default();
+    for binding_id in scope.binding_ids() {
+        let binding = semantic.binding(binding_id);
+        if matches!(
+            binding.kind,
+            BindingKind::Import(_) | BindingKind::SubmoduleImport(_) | BindingKind::FromImport(_)
+        ) && let Some(node_id) = binding.source
+        {
+            bindings_by_statement
+                .entry(node_id)
+                .or_default()
+                .push(binding_id);
         }
     }
+
+    let selector = &checker.settings().flake8_tidy_imports.require_lazy;
+
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "diagnostics are sorted by location before being reported to the user"
+    )]
+    for (node_id, binding_ids) in bindings_by_statement {
+        let stmt = semantic.statement(node_id);
+        if !is_require_lazy_candidate(semantic, stmt, node_id) {
+            continue;
+        }
+
+        let is_immediately_resolved = binding_ids.iter().any(|&binding_id| {
+            semantic
+                .binding(binding_id)
+                .references()
+                .any(|reference_id| {
+                    is_immediate_resolution_reference(
+                        semantic,
+                        semantic.reference(reference_id),
+                        checker.source_type,
+                    )
+                })
+        });
+        if is_immediately_resolved {
+            continue;
+        }
+
+        report_matching_imports(checker, stmt, LazyImportPolicy::RequireLazy, selector);
+    }
+}
+
+/// Return `true` if `stmt` is an eager (non-lazy) import that `lazy import` syntax could legally
+/// apply to.
+///
+/// This mirrors the eligibility checks in [`lazy_import_policy`] and
+/// [`Checker::lazy_import_context`], but works from a stored [`NodeId`] rather than the model's
+/// current traversal position, since it runs once the whole module has already been visited.
+fn is_require_lazy_candidate(semantic: &SemanticModel, stmt: &Stmt, node_id: NodeId) -> bool {
+    let is_lazy = match stmt {
+        Stmt::Import(StmtImport { is_lazy, .. }) => *is_lazy,
+        Stmt::ImportFrom(StmtImportFrom {
+            module,
+            names,
+            is_lazy,
+            ..
+        }) => {
+            if matches!(module.as_deref(), Some("__future__"))
+                || names.iter().any(|alias| alias.name.as_str() == "*")
+            {
+                return false;
+            }
+            *is_lazy
+        }
+        _ => return false,
+    };
+    if is_lazy {
+        return false;
+    }
+
+    // `lazy import` is invalid inside `try`/`except` blocks.
+    !semantic
+        .statements(node_id)
+        .skip(1)
+        .any(|stmt| matches!(stmt, Stmt::Try(_)))
 }
 
 fn lazy_import_policy(checker: &Checker, stmt: &Stmt) -> Option<LazyImportPolicy> {
@@ -133,12 +235,21 @@ fn lazy_import_policy(checker: &Checker, stmt: &Stmt) -> Option<LazyImportPolicy
     }
 }
 
-fn report_all_matching_imports(
+fn report_matching_imports(
     checker: &Checker,
     stmt: &Stmt,
     policy: LazyImportPolicy,
-    selector: &crate::rules::flake8_tidy_imports::settings::ImportSelector,
+    selector: &ImportSelector,
 ) {
+    if !selector.includes_all() {
+        for (import_policy, node) in &BannedModuleImportPolicies::new(stmt, checker) {
+            if let Some(m) = selector.find(&import_policy) {
+                report_lazy_import_policy(checker, stmt, node.range(), m.name(), policy);
+            }
+        }
+        return;
+    }
+
     match stmt {
         Stmt::Import(_) => {
             for (import_policy, node) in &BannedModuleImportPolicies::new(stmt, checker) {

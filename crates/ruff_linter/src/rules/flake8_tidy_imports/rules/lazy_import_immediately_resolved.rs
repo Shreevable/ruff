@@ -3,7 +3,9 @@ use ruff_python_ast::{
     ExprName, PySourceType, PythonVersion, Stmt, StmtImport, StmtImportFrom, helpers,
     token::{TokenKind, Tokens},
 };
-use ruff_python_semantic::{Binding, BindingKind, GeneratorKind, ScopeKind, SemanticModel};
+use ruff_python_semantic::{
+    Binding, BindingKind, GeneratorKind, ResolvedReference, ScopeId, ScopeKind, SemanticModel,
+};
 use ruff_text_size::{Ranged, TextRange};
 
 use crate::checkers::ast::Checker;
@@ -163,10 +165,51 @@ fn is_immediate_resolution_context(semantic: &SemanticModel, source_type: PySour
         return false;
     }
 
-    match semantic.current_scope().kind {
+    is_immediate_resolution_scope(semantic, semantic.scope_id)
+}
+
+/// Return `true` if `reference` was resolved at a point that is evaluated during module import
+/// execution.
+///
+/// This mirrors [`is_immediate_resolution_context`], but operates on a [`ResolvedReference`]
+/// captured elsewhere in the module rather than the model's current traversal position. A
+/// [`ResolvedReference`] records the scope, AST node, and semantic flags in effect at the moment
+/// it was resolved, which is exactly the information [`is_immediate_resolution_context`] reads
+/// off of `semantic`'s "current" position — so the same checks apply, just sourced from the
+/// reference instead. This lets other rules (e.g. `lazy-import-mismatch`) determine, once the
+/// whole module has been visited, whether a binding was ever used in a way that would force it to
+/// resolve eagerly, without needing to revisit the usage site.
+pub(crate) fn is_immediate_resolution_reference(
+    semantic: &SemanticModel,
+    reference: &ResolvedReference,
+    source_type: PySourceType,
+) -> bool {
+    if source_type.is_stub()
+        || reference.in_typing_context()
+        || reference.in_deferred_type_definition()
+        || reference.in_deferred_type_alias_value()
+    {
+        return false;
+    }
+
+    let Some(node_id) = reference.expression_id() else {
+        return false;
+    };
+
+    let mut parent_statements = semantic.statements(node_id).skip(1);
+    if reference.in_exception_handler() || helpers::on_conditional_branch(&mut parent_statements) {
+        return false;
+    }
+
+    is_immediate_resolution_scope(semantic, reference.scope_id())
+}
+
+fn is_immediate_resolution_scope(semantic: &SemanticModel, scope_id: ScopeId) -> bool {
+    let scope = &semantic.scopes[scope_id];
+    match scope.kind {
         ScopeKind::Module => true,
         ScopeKind::Class(_) | ScopeKind::Type => semantic
-            .first_non_type_parent_scope(semantic.current_scope())
+            .first_non_type_parent_scope(scope)
             .is_some_and(|scope| scope.kind.is_module()),
         ScopeKind::Generator {
             kind:
@@ -174,7 +217,7 @@ fn is_immediate_resolution_context(semantic: &SemanticModel, source_type: PySour
                 | GeneratorKind::DictComprehension
                 | GeneratorKind::SetComprehension,
             ..
-        } => in_immediate_eager_comprehension_context(semantic),
+        } => in_immediate_eager_comprehension_context(semantic, scope_id),
         ScopeKind::Function(_)
         | ScopeKind::Lambda(_)
         | ScopeKind::Generator {
@@ -185,8 +228,8 @@ fn is_immediate_resolution_context(semantic: &SemanticModel, source_type: PySour
     }
 }
 
-fn in_immediate_eager_comprehension_context(semantic: &SemanticModel) -> bool {
-    for scope in semantic.current_scopes().skip(1) {
+fn in_immediate_eager_comprehension_context(semantic: &SemanticModel, scope_id: ScopeId) -> bool {
+    for scope in semantic.scopes.ancestors(scope_id).skip(1) {
         match scope.kind {
             ScopeKind::Type | ScopeKind::DunderClassCell => {}
             ScopeKind::Generator {

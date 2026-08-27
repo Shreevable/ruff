@@ -99,6 +99,26 @@ impl ResolvedReference {
     pub const fn in_assert_statement(&self) -> bool {
         self.flags.intersects(SemanticModelFlags::ASSERT_STATEMENT)
     }
+
+    /// Return `true` if the context is in an exception handler.
+    pub const fn in_exception_handler(&self) -> bool {
+        self.flags.intersects(SemanticModelFlags::EXCEPTION_HANDLER)
+    }
+
+    /// Return `true` if the context is visiting any kind of type definition that was previously
+    /// deferred when initially traversing the AST.
+    pub const fn in_deferred_type_definition(&self) -> bool {
+        self.flags
+            .intersects(SemanticModelFlags::DEFERRED_TYPE_DEFINITION)
+    }
+
+    /// Return `true` if the context is visiting the value expression of a [PEP 695] type alias.
+    ///
+    /// [PEP 695]: https://peps.python.org/pep-0695/#generic-type-alias
+    pub const fn in_deferred_type_alias_value(&self) -> bool {
+        self.flags
+            .intersects(SemanticModelFlags::DEFERRED_TYPE_ALIAS)
+    }
 }
 
 impl Ranged for ResolvedReference {
