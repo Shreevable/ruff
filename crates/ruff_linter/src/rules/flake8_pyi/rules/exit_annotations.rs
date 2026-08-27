@@ -213,10 +213,9 @@ pub(crate) fn bad_exit_annotation(checker: &Checker, function: &StmtFunctionDef)
 /// contains a star-args argument annotated with `object`. If not, report an error.
 fn check_short_args_list(checker: &Checker, parameters: &Parameters, func_kind: FuncKind) {
     if let Some(varargs) = &parameters.vararg {
-        if let Some(annotation) = varargs
-            .annotation()
-            .filter(|ann| !is_object_or_unused(ann, checker.semantic()))
-        {
+        if let Some(annotation) = varargs.annotation().filter(|ann| {
+            !is_object_or_unused(resolve_annotation(checker, ann), checker.semantic())
+        }) {
             let mut diagnostic = checker.report_diagnostic(
                 BadExitAnnotation {
                     func_kind,
@@ -271,13 +270,15 @@ fn check_positional_args_for_non_overloaded_method(
             continue;
         };
 
-        if is_object_or_unused(annotation, checker.semantic()) {
+        let resolved_annotation = resolve_annotation(checker, annotation);
+
+        if is_object_or_unused(resolved_annotation, checker.semantic()) {
             continue;
         }
 
         // If there's an annotation that's not `object` or `Unused`, check that the annotated type
         // matches the predicate.
-        if non_none_annotation_element(annotation, checker.semantic())
+        if non_none_annotation_element(resolved_annotation, checker.semantic())
             .is_some_and(|elem| predicate(elem, checker.semantic()))
         {
             continue;
@@ -305,10 +306,11 @@ fn check_positional_args_for_overloaded_method(
     fn parameter_annotation_loosely_matches_predicate(
         parameter: &ParameterWithDefault,
         predicate: impl FnOnce(&Expr) -> bool,
-        semantic: &SemanticModel,
+        checker: &Checker,
     ) -> bool {
         parameter.annotation().is_none_or(|annotation| {
-            predicate(annotation) || is_object_or_unused(annotation, semantic)
+            let annotation = resolve_annotation(checker, annotation);
+            predicate(annotation) || is_object_or_unused(annotation, checker.semantic())
         })
     }
 
@@ -399,7 +401,7 @@ fn check_positional_args_for_overloaded_method(
         parameter_annotation_loosely_matches_predicate(
             parameter,
             Expr::is_none_literal_expr,
-            semantic,
+            checker,
         )
     }) {
         return;
@@ -409,15 +411,15 @@ fn check_positional_args_for_overloaded_method(
     if parameter_annotation_loosely_matches_predicate(
         non_self_positional_args[0],
         |annotation| is_base_exception_type(annotation, semantic),
-        semantic,
+        checker,
     ) && parameter_annotation_loosely_matches_predicate(
         non_self_positional_args[1],
         |annotation| semantic.match_builtin_expr(annotation, "BaseException"),
-        semantic,
+        checker,
     ) && parameter_annotation_loosely_matches_predicate(
         non_self_positional_args[2],
         |annotation| is_traceback_type(annotation, semantic),
-        semantic,
+        checker,
     ) {
         return;
     }
@@ -430,6 +432,23 @@ fn check_positional_args_for_overloaded_method(
         },
         parameters_range,
     );
+}
+
+/// Resolve a potentially "stringized" annotation to the expression it represents.
+///
+/// A stringized annotation is one enclosed in string quotes: `tb: "TracebackType"` means the
+/// same thing to a type checker as `tb: TracebackType`. If `annotation` isn't a string literal,
+/// or the literal can't be parsed as a type annotation, it's returned unchanged.
+fn resolve_annotation<'a, 'b>(checker: &Checker<'a>, annotation: &'b Expr) -> &'b Expr
+where
+    'a: 'b,
+{
+    if let Expr::StringLiteral(string_annotation) = annotation
+        && let Ok(parsed_annotation) = checker.parse_type_annotation(string_annotation)
+    {
+        return parsed_annotation.expression();
+    }
+    annotation
 }
 
 /// Return the non-`None` annotation element of a PEP 604-style union or `Optional` annotation.

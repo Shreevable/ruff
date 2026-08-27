@@ -2,213 +2,234 @@
 source: crates/ruff_linter/src/rules/flake8_pyi/mod.rs
 ---
 PYI036 [*] Star-args in `__exit__` should be annotated with `object`
-  --> PYI036.py:54:31
+  --> PYI036.py:64:31
    |
-53 | class BadOne:
-54 |     def __exit__(self, *args: Any) -> None: ... # PYI036: Bad star-args annotation
+63 | class BadOne:
+64 |     def __exit__(self, *args: Any) -> None: ... # PYI036: Bad star-args annotation
    |                               ^^^
-55 |     async def __aexit__(self) -> None: ... # PYI036: Missing args
+65 |     async def __aexit__(self) -> None: ... # PYI036: Missing args
    |
 help: Annotate star-args with `object`
    |
-53 | class BadOne:
+63 | class BadOne:
    -     def __exit__(self, *args: Any) -> None: ... # PYI036: Bad star-args annotation
-54 +     def __exit__(self, *args: object) -> None: ... # PYI036: Bad star-args annotation
-55 |     async def __aexit__(self) -> None: ... # PYI036: Missing args
+64 +     def __exit__(self, *args: object) -> None: ... # PYI036: Bad star-args annotation
+65 |     async def __aexit__(self) -> None: ... # PYI036: Missing args
    |
 
 PYI036 If there are no star-args, `__aexit__` should have at least 3 non-keyword-only args (excluding `self`)
-  --> PYI036.py:55:24
+  --> PYI036.py:65:24
    |
-53 | class BadOne:
-54 |     def __exit__(self, *args: Any) -> None: ... # PYI036: Bad star-args annotation
-55 |     async def __aexit__(self) -> None: ... # PYI036: Missing args
+63 | class BadOne:
+64 |     def __exit__(self, *args: Any) -> None: ... # PYI036: Bad star-args annotation
+65 |     async def __aexit__(self) -> None: ... # PYI036: Missing args
    |                        ^^^^^^
-56 |
-57 | class BadTwo:
+66 |
+67 | class BadTwo:
    |
 
 PYI036 All arguments after the first four in `__exit__` must have a default value
-  --> PYI036.py:58:38
+  --> PYI036.py:68:38
    |
-57 | class BadTwo:
-58 |     def __exit__(self, typ, exc, tb, weird_extra_arg) -> None: ... # PYI036: Extra arg must have default
+67 | class BadTwo:
+68 |     def __exit__(self, typ, exc, tb, weird_extra_arg) -> None: ... # PYI036: Extra arg must have default
    |                                      ^^^^^^^^^^^^^^^
-59 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ...# PYI036: Extra arg must have default
+69 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ...# PYI036: Extra arg must have default
    |
 
 PYI036 All keyword-only arguments in `__aexit__` must have a default value
-  --> PYI036.py:59:48
+  --> PYI036.py:69:48
    |
-57 | class BadTwo:
-58 |     def __exit__(self, typ, exc, tb, weird_extra_arg) -> None: ... # PYI036: Extra arg must have default
-59 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ...# PYI036: Extra arg must have default
+67 | class BadTwo:
+68 |     def __exit__(self, typ, exc, tb, weird_extra_arg) -> None: ... # PYI036: Extra arg must have default
+69 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ...# PYI036: Extra arg must have default
    |                                                ^^^^^^^^^^^^^^^
-60 |
-61 | class BadThree:
+70 |
+71 | class BadThree:
    |
 
 PYI036 The first argument in `__exit__` should be annotated with `object` or `type[BaseException] | None`
-  --> PYI036.py:62:29
+  --> PYI036.py:72:29
    |
-61 | class BadThree:
-62 |     def __exit__(self, typ: type[BaseException], exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036: First arg…
+71 | class BadThree:
+72 |     def __exit__(self, typ: type[BaseException], exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036: First arg…
    |                             ^^^^^^^^^^^^^^^^^^^
-63 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException, __tb: TracebackType) -> bool | None: ... # PYI0…
+73 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException, __tb: TracebackType) -> bool | None: ... # PYI0…
    |
 
 PYI036 The second argument in `__aexit__` should be annotated with `object` or `BaseException | None`
-  --> PYI036.py:63:73
+  --> PYI036.py:73:73
    |
-61 | class BadThree:
-62 |     def __exit__(self, typ: type[BaseException], exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036: First arg…
-63 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException, __tb: TracebackType) -> bool | None: ... # PYI0…
+71 | class BadThree:
+72 |     def __exit__(self, typ: type[BaseException], exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036: First arg…
+73 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException, __tb: TracebackType) -> bool | None: ... # PYI0…
    |                                                                         ^^^^^^^^^^^^^
-64 |
-65 | class BadFour:
+74 |
+75 | class BadFour:
    |
 
 PYI036 The third argument in `__aexit__` should be annotated with `object` or `types.TracebackType | None`
-  --> PYI036.py:63:94
+  --> PYI036.py:73:94
    |
-61 | class BadThree:
-62 |     def __exit__(self, typ: type[BaseException], exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036: First arg…
-63 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException, __tb: TracebackType) -> bool | None: ... # PYI0…
+71 | class BadThree:
+72 |     def __exit__(self, typ: type[BaseException], exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036: First arg…
+73 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException, __tb: TracebackType) -> bool | None: ... # PYI0…
    |                                                                                              ^^^^^^^^^^^^^
-64 |
-65 | class BadFour:
+74 |
+75 | class BadFour:
    |
 
 PYI036 The third argument in `__exit__` should be annotated with `object` or `types.TracebackType | None`
-  --> PYI036.py:66:111
+  --> PYI036.py:76:111
    |
-65 | class BadFour:
-66 |     def __exit__(self, typ: typing.Optional[type[BaseException]], exc: typing.Union[BaseException, None], tb: TracebackType) -> None: …
+75 | class BadFour:
+76 |     def __exit__(self, typ: typing.Optional[type[BaseException]], exc: typing.Union[BaseException, None], tb: TracebackType) -> None: …
    |                                                                                                               ^^^^^^^^^^^^^
-67 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException | None, __tb: typing.Union[TracebackType, None, …
+77 |     async def __aexit__(self, __typ: type[BaseException] | None, __exc: BaseException | None, __tb: typing.Union[TracebackType, None, …
    |
 
 PYI036 The third argument in `__aexit__` should be annotated with `object` or `types.TracebackType | None`
-  --> PYI036.py:67:101
+  --> PYI036.py:77:101
    |
-65 | …
-66 | …Exception]], exc: typing.Union[BaseException, None], tb: TracebackType) -> None: ... # PYI036: Third arg has bad annotation
-67 | …on] | None, __exc: BaseException | None, __tb: typing.Union[TracebackType, None, int]) -> bool | None: ... # PYI036: Third arg has ba…
+75 | …
+76 | …Exception]], exc: typing.Union[BaseException, None], tb: TracebackType) -> None: ... # PYI036: Third arg has bad annotation
+77 | …on] | None, __exc: BaseException | None, __tb: typing.Union[TracebackType, None, int]) -> bool | None: ... # PYI036: Third arg has ba…
    |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-68 | …
-69 | …
+78 | …
+79 | …
    |
 
 PYI036 The first argument in `__exit__` should be annotated with `object` or `type[BaseException] | None`
-  --> PYI036.py:70:29
+  --> PYI036.py:80:29
    |
-69 | class BadFive:
-70 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
+79 | class BadFive:
+80 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
    |                             ^^^^^^^^^^^^^^^^^^^^
-71 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotati…
+81 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotati…
    |
 
 PYI036 [*] Star-args in `__exit__` should be annotated with `object`
-  --> PYI036.py:70:58
+  --> PYI036.py:80:58
    |
-69 | class BadFive:
-70 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
+79 | class BadFive:
+80 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
    |                                                          ^^^^^^^^^
-71 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotati…
+81 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotati…
    |
 help: Annotate star-args with `object`
    |
-69 | class BadFive:
+79 | class BadFive:
    -     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
-70 +     def __exit__(self, typ: BaseException | None, *args: object) -> bool: ... # PYI036: Bad star-args annotation
-71 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotation
+80 +     def __exit__(self, typ: BaseException | None, *args: object) -> bool: ... # PYI036: Bad star-args annotation
+81 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotation
    |
 
 PYI036 [*] Star-args in `__aexit__` should be annotated with `object`
-  --> PYI036.py:71:74
+  --> PYI036.py:81:74
    |
-69 | class BadFive:
-70 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
-71 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotati…
+79 | class BadFive:
+80 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
+81 |     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotati…
    |                                                                          ^^^
-72 |
-73 | class BadSix:
+82 |
+83 | class BadSix:
    |
 help: Annotate star-args with `object`
    |
-70 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
+80 |     def __exit__(self, typ: BaseException | None, *args: list[str]) -> bool: ... # PYI036: Bad star-args annotation
    -     async def __aexit__(self, /, typ: type[BaseException] | None, *args: Any) -> Awaitable[None]: ... # PYI036: Bad star-args annotation
-71 +     async def __aexit__(self, /, typ: type[BaseException] | None, *args: object) -> Awaitable[None]: ... # PYI036: Bad star-args annotation
-72 |
+81 +     async def __aexit__(self, /, typ: type[BaseException] | None, *args: object) -> Awaitable[None]: ... # PYI036: Bad star-args annotation
+82 |
    |
 
 PYI036 All arguments after the first four in `__exit__` must have a default value
-  --> PYI036.py:74:38
+  --> PYI036.py:84:38
    |
-73 | class BadSix:
-74 |     def __exit__(self, typ, exc, tb, weird_extra_arg, extra_arg2 = None) -> None: ... # PYI036: Extra arg must have default
+83 | class BadSix:
+84 |     def __exit__(self, typ, exc, tb, weird_extra_arg, extra_arg2 = None) -> None: ... # PYI036: Extra arg must have default
    |                                      ^^^^^^^^^^^^^^^
-75 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ... # PYI036: kwargs must have default
+85 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ... # PYI036: kwargs must have default
    |
 
 PYI036 All keyword-only arguments in `__aexit__` must have a default value
-  --> PYI036.py:75:48
+  --> PYI036.py:85:48
    |
-73 | class BadSix:
-74 |     def __exit__(self, typ, exc, tb, weird_extra_arg, extra_arg2 = None) -> None: ... # PYI036: Extra arg must have default
-75 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ... # PYI036: kwargs must have default
+83 | class BadSix:
+84 |     def __exit__(self, typ, exc, tb, weird_extra_arg, extra_arg2 = None) -> None: ... # PYI036: Extra arg must have default
+85 |     async def __aexit__(self, typ, exc, tb, *, weird_extra_arg) -> None: ... # PYI036: kwargs must have default
    |                                                ^^^^^^^^^^^^^^^
-76 |
-77 | class AllPositionalOnlyArgs:
+86 |
+87 | class BadSeven:
+   |
+
+PYI036 The third argument in `__exit__` should be annotated with `object` or `types.TracebackType | None`
+  --> PYI036.py:89:88
+   |
+87 | class BadSeven:
+88 |     # Stringized annotations should still be checked for correctness, not just skipped.
+89 |     def __exit__(self, typ: type[BaseException] | None, exc: BaseException | None, tb: "int") -> None: ... # PYI036: Third arg has bad…
+   |                                                                                        ^^^^^
+90 |     async def __aexit__(self, typ: "BaseException | None", exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036:…
+   |
+
+PYI036 The first argument in `__aexit__` should be annotated with `object` or `type[BaseException] | None`
+  --> PYI036.py:90:36
+   |
+88 |     # Stringized annotations should still be checked for correctness, not just skipped.
+89 |     def __exit__(self, typ: type[BaseException] | None, exc: BaseException | None, tb: "int") -> None: ... # PYI036: Third arg has bad…
+90 |     async def __aexit__(self, typ: "BaseException | None", exc: BaseException | None, tb: TracebackType | None) -> None: ... # PYI036:…
+   |                                    ^^^^^^^^^^^^^^^^^^^^^^
+91 |
+92 | class AllPositionalOnlyArgs:
    |
 
 PYI036 The first argument in `__exit__` should be annotated with `object` or `type[BaseException] | None`
-  --> PYI036.py:82:29
+  --> PYI036.py:97:29
    |
-81 | class BadAllPositionalOnlyArgs:
-82 |     def __exit__(self, typ: type[Exception] | None, exc: BaseException | None, tb: TracebackType | None, /) -> None: ...
+96 | class BadAllPositionalOnlyArgs:
+97 |     def __exit__(self, typ: type[Exception] | None, exc: BaseException | None, tb: TracebackType | None, /) -> None: ...
    |                             ^^^^^^^^^^^^^^^^^^^^^^
-83 |     async def __aexit__(self, typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType, /) -> None: ...
+98 |     async def __aexit__(self, typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType, /) -> None: ...
    |
 
 PYI036 The third argument in `__aexit__` should be annotated with `object` or `types.TracebackType | None`
-  --> PYI036.py:83:95
-   |
-81 | class BadAllPositionalOnlyArgs:
-82 |     def __exit__(self, typ: type[Exception] | None, exc: BaseException | None, tb: TracebackType | None, /) -> None: ...
-83 |     async def __aexit__(self, typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType, /) -> None: ...
-   |                                                                                               ^^^^^^^^^^^^^
-84 |
-85 | # Definitions not in a class scope can do whatever, we don't care
-   |
+   --> PYI036.py:98:95
+    |
+ 96 | class BadAllPositionalOnlyArgs:
+ 97 |     def __exit__(self, typ: type[Exception] | None, exc: BaseException | None, tb: TracebackType | None, /) -> None: ...
+ 98 |     async def __aexit__(self, typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType, /) -> None: ...
+    |                                                                                               ^^^^^^^^^^^^^
+ 99 |
+100 | # Definitions not in a class scope can do whatever, we don't care
+    |
 
 PYI036 Annotations for a three-argument `__exit__` overload (excluding `self`) should either be `None, None, None` or `type[BaseException], BaseException, types.TracebackType`
-   --> PYI036.py:161:17
+   --> PYI036.py:184:17
     |
-159 |     def __exit__(self, exc_typ: None, exc: None, tb: None) -> None: ...  # Okay
-160 |     @overload
-161 |     def __exit__(self, exc_typ: Exception, exc: Exception, tb: TracebackType) -> None: ...  # PYI036
+182 |     def __exit__(self, exc_typ: None, exc: None, tb: None) -> None: ...  # Okay
+183 |     @overload
+184 |     def __exit__(self, exc_typ: Exception, exc: Exception, tb: TracebackType) -> None: ...  # PYI036
     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-162 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None: ...
+185 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None: ...
     |
 
 PYI036 Annotations for a three-argument `__exit__` overload (excluding `self`) should either be `None, None, None` or `type[BaseException], BaseException, types.TracebackType`
-   --> PYI036.py:166:17
+   --> PYI036.py:189:17
     |
-164 | class UnacceptableOverload2:
-165 |     @overload
-166 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: None, tb: None) -> None: ...  # PYI036
+187 | class UnacceptableOverload2:
+188 |     @overload
+189 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: None, tb: None) -> None: ...  # PYI036
     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-167 |     @overload
-168 |     def __exit__(self, exc_typ: object, exc: Exception, tb: builtins.TracebackType) -> None: ...  # PYI036
+190 |     @overload
+191 |     def __exit__(self, exc_typ: object, exc: Exception, tb: builtins.TracebackType) -> None: ...  # PYI036
     |
 
 PYI036 Annotations for a three-argument `__exit__` overload (excluding `self`) should either be `None, None, None` or `type[BaseException], BaseException, types.TracebackType`
-   --> PYI036.py:168:17
+   --> PYI036.py:191:17
     |
-166 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: None, tb: None) -> None: ...  # PYI036
-167 |     @overload
-168 |     def __exit__(self, exc_typ: object, exc: Exception, tb: builtins.TracebackType) -> None: ...  # PYI036
+189 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: None, tb: None) -> None: ...  # PYI036
+190 |     @overload
+191 |     def __exit__(self, exc_typ: object, exc: Exception, tb: builtins.TracebackType) -> None: ...  # PYI036
     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-169 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None: ...
+192 |     def __exit__(self, exc_typ: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None: ...
     |
