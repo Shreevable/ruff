@@ -4,8 +4,8 @@ use ruff_python_semantic::{Binding, ScopeKind};
 use crate::checkers::ast::Checker;
 use crate::codes::Rule;
 use crate::rules::{
-    flake8_builtins, flake8_pyi, flake8_type_checking, flake8_unused_arguments, pep8_naming,
-    pyflakes, pylint, pyupgrade, ruff,
+    flake8_builtins, flake8_pyi, flake8_tidy_imports, flake8_type_checking,
+    flake8_unused_arguments, pep8_naming, pyflakes, pylint, pyupgrade, ruff,
 };
 
 /// Run lint rules over all deferred scopes in the [`SemanticModel`].
@@ -20,6 +20,7 @@ pub(crate) fn deferred_scopes(checker: &Checker) {
         Rule::ImportShadowedByLoopVar,
         Rule::InvalidFirstArgumentNameForClassMethod,
         Rule::InvalidFirstArgumentNameForMethod,
+        Rule::LazyImportMismatch,
         Rule::MutableClassDefault,
         Rule::MutableDataclassDefault,
         Rule::NoSelfUse,
@@ -211,6 +212,9 @@ pub(crate) fn deferred_scopes(checker: &Checker) {
                 && checker.is_rule_enabled(Rule::RuntimeImportInTypeCheckingBlock)
             {
                 flake8_type_checking::rules::runtime_import_in_type_checking_block(checker, scope);
+            }
+            if scope.kind.is_module() && checker.is_rule_enabled(Rule::LazyImportMismatch) {
+                flake8_tidy_imports::rules::lazy_import_mismatch_deferred(checker, scope);
             }
             if enforce_typing_only_imports {
                 let runtime_imports: Vec<&Binding> = checker

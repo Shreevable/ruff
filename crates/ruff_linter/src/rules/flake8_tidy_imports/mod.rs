@@ -339,6 +339,68 @@ mod tests {
         assert_eq!(fixed.source_code(), expected);
     }
 
+    /// Regression test for [astral-sh/ruff#25418]: `require-lazy = "all"` together with
+    /// `lazy-import-immediately-resolved` (TID255) used to fail to converge, because TID254 would
+    /// mark an immediately-resolved import as `lazy` and TID255 would immediately mark it back as
+    /// eager, forever. `foo` is used immediately in the class base below, so it must stay eager;
+    /// `bar`, which is only used inside a function body, is still converted to a lazy import.
+    ///
+    /// [astral-sh/ruff#25418]: https://github.com/astral-sh/ruff/issues/25418
+    #[test]
+    fn preview_lazy_import_mismatch_immediately_resolved() {
+        let source = dedent(
+            r#"
+            import foo
+            import bar
+
+
+            class Baz(foo.Foo): ...
+
+
+            def use_bar():
+                return bar.thing()
+            "#,
+        );
+        let expected = dedent(
+            r#"
+            import foo
+            lazy import bar
+
+
+            class Baz(foo.Foo): ...
+
+
+            def use_bar():
+                return bar.thing()
+            "#,
+        );
+
+        let source_kind = SourceKind::Python {
+            code: source.to_string(),
+            is_stub: false,
+        };
+
+        let (diagnostics, fixed) = test_contents(
+            &source_kind,
+            Path::new("flake8_tidy_imports/TID254_TID255_fix.py"),
+            &LinterSettings {
+                flake8_tidy_imports: flake8_tidy_imports::settings::Settings {
+                    require_lazy: ImportSelector::Selection(ImportSelection::All(AllImports::All)),
+                    ..Default::default()
+                },
+                ..LinterSettings::for_rules(vec![
+                    Rule::LazyImportMismatch,
+                    Rule::LazyImportImmediatelyResolved,
+                ])
+                .with_preview_mode()
+                .with_target_version(PythonVersion::PY315)
+            },
+        );
+
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(fixed.source_code(), expected);
+    }
+
     #[test]
     fn preview_lazy_import_mismatch_dotted_module() {
         let source = dedent(
